@@ -410,6 +410,12 @@ def launch_process(messages=None, global_message=None, dry_run=False, send_mode=
                 "both"  → PDF + Vidéo + Image
     dry_run=True : simule tout sans rien modifier.
     """
+    # Normaliser send_mode pour compatibilité JS
+    if send_mode == "pdf_video":
+        send_mode = "both"
+    elif "_" in send_mode and send_mode != "both":
+        send_mode = "both"
+
     global link_cache, failed_entries
     failed_entries = []
     rapport        = []
@@ -965,3 +971,5 @@ eel._exposed_functions.update({
     'get_system_info': get_system_info,
     'get_employees': get_employees
 })
+
+

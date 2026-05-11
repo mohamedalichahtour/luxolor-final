@@ -39,5 +39,5 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: LUXOLOR_FULL_exe
-        path: dist\LUXOLOR_FULL.exe
+        path: dist/**
         retention-days: 30

@@ -943,3 +943,7 @@ def get_employees():
     except Exception:
         return []
 # Build 20260511_132707
+
+# Forcer exposition fonctions Eel pour PyInstaller
+from eel_functions import expose_all_functions
+expose_all_functions()

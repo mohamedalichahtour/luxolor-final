@@ -944,6 +944,24 @@ def get_employees():
         return []
 # Build 20260511_132707
 
-# Forcer exposition fonctions Eel pour PyInstaller
-from eel_functions import expose_all_functions
-expose_all_functions()
+
+# ═══════════════════════════════════════════════════════════════════════════
+# FORCER EXPOSITION EEL POUR PYINSTALLER
+# ═══════════════════════════════════════════════════════════════════════════
+eel._exposed_functions.update({
+    'choose_excel_file': choose_excel_file,
+    'launch_process': launch_process,
+    'get_failed_entries': get_failed_entries,
+    'retry_send': retry_send,
+    'delete_excel_row': delete_excel_row,
+    'list_excel_sheets': list_excel_sheets,
+    'correct_excel_num': correct_excel_num,
+    'add_excel_row': add_excel_row,
+    'map_pdf_entry': map_pdf_entry,
+    'rename_local_pdf_only': rename_local_pdf_only,
+    'list_pdfs': list_pdfs,
+    'check_chromedriver_update': check_chromedriver_update,
+    'update_chromedriver': update_chromedriver,
+    'get_system_info': get_system_info,
+    'get_employees': get_employees
+})

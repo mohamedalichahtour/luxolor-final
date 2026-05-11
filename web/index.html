@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>LUXOLOR RH</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--red:#C8102E;--red-light:rgba(200,16,46,0.07);--red-border:rgba(200,16,46,0.2);--black:#1a1a1a;--white:#ffffff;--gray:#f7f7f7;--gray2:#efefef;--gray3:#e4e4e4;--muted:#999;--green:#2e7d32;--border:#e2e2e2;--font:'Inter',sans-serif;--mono:'JetBrains Mono',monospace;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--gray);color:var(--black);font-family:var(--font);min-height:100vh;}
+header{background:var(--white);border-bottom:2px solid var(--red);padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:8px;}
+.logo-dot{width:6px;height:6px;background:var(--red);border-radius:50%;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+.logo-text{font-size:17px;font-weight:700;}
+.logo-lux{color:var(--red);}
+.logo-olor{color:var(--black);}
+.logo-sep{width:1px;height:14px;background:var(--border);margin:0 6px;}
+.logo-sub{font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+#sys-bar{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:10px;color:var(--muted);}
+#driver-bar{display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--gray);border:1px solid var(--border);border-radius:5px;font-family:var(--mono);font-size:10px;color:var(--muted);}
+#btn-update-driver{display:none;background:var(--red);color:white;border:none;padding:3px 10px;border-radius:4px;font-size:10px;font-weight:600;cursor:pointer;}
+.tabs{display:flex;background:var(--white);border-bottom:1px solid var(--border);}
+.tab{padding:10px 20px;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;}
+.tab.active{color:var(--red);border-bottom-color:var(--red);}
+.tab-content{display:none;}
+.tab-content.active{display:flex;}
+.layout{display:grid;grid-template-columns:288px 1fr;height:calc(100vh - 87px);}
+.sidebar{background:var(--gray);border-right:1px solid var(--border);padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;}
+.main{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;background:var(--white);}
+.card{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:13px;}
+.section-title{font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:9px;display:flex;align-items:center;gap:6px;}
+.section-title::before{content:'';width:2px;height:10px;background:var(--red);border-radius:2px;flex-shrink:0;}
+.excel-btn{width:100%;background:var(--white);border:1px dashed var(--border);border-radius:6px;padding:9px 10px;color:var(--muted);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:all .15s;font-family:var(--mono);}
+.excel-btn:hover{border-color:var(--red);color:var(--red);}
+.excel-btn.selected{border-color:var(--green);color:var(--green);border-style:solid;}
+.chk-label{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--black);padding:4px 0;cursor:pointer;user-select:none;}
+.chk-label input[type=checkbox]{width:14px;height:14px;accent-color:var(--red);cursor:pointer;}
+.mode-preview{margin-top:9px;font-size:10px;color:var(--red);font-family:var(--mono);padding:5px 9px;background:var(--red-light);border-left:2px solid var(--red);border-radius:0 4px 4px 0;}
+input[type=text],textarea,select{width:100%;background:var(--white);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--black);font-family:var(--font);font-size:11px;transition:border-color .15s;outline:none;}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--red);}
+textarea{resize:vertical;min-height:65px;}
+select option{background:var(--white);}
+.input-inline{width:120px;background:var(--gray);border:1px solid var(--border);border-radius:4px;padding:3px 7px;color:var(--black);font-family:var(--mono);font-size:11px;outline:none;}
+.input-inline:focus{border-color:var(--red);}
+.btn-primary{width:100%;background:var(--red);color:white;border:none;border-radius:6px;padding:10px;font-family:var(--font);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:opacity .15s;}
+.btn-primary:hover{opacity:.88;}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;}
+.btn-black{width:100%;background:var(--black);color:white;border:none;border-radius:6px;padding:10px;font-family:var(--font);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
+.btn-secondary{width:100%;background:var(--white);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:8px;font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;margin-top:6px;}
+.btn-secondary:hover{border-color:var(--black);color:var(--black);}
+.btn-red{background:transparent;color:var(--red);border:1px solid var(--red-border);border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;transition:all .15s;}
+.btn-red:hover{background:var(--red);color:white;}
+.btn-green{background:transparent;color:var(--green);border:1px solid #c8e6c9;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;transition:all .15s;}
+.btn-green:hover{background:var(--green);color:white;}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.stat{background:var(--gray);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;}
+.stat-num{font-size:22px;font-weight:700;font-family:var(--mono);color:var(--black);}
+.stat-num.green{color:var(--green);}
+.stat-num.red{color:var(--red);}
+.stat-label{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-top:3px;}
+.progress-wrap{background:var(--gray);border:1px solid var(--border);border-radius:8px;padding:14px;}
+.progress-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;}
+.progress-title{font-size:11px;font-weight:600;color:var(--black);}
+.progress-count{font-family:var(--mono);font-size:11px;color:var(--red);font-weight:600;}
+.progress-bar-bg{background:var(--gray3);border-radius:3px;height:4px;margin-bottom:6px;}
+.progress-bar-fill{height:100%;background:var(--red);border-radius:3px;width:0%;transition:width .4s;}
+.progress-sub{display:flex;justify-content:space-between;}
+.progress-txt{font-size:10px;color:var(--muted);font-family:var(--mono);}
+#log{background:#111;border-radius:6px;padding:10px;height:140px;overflow-y:auto;font-family:var(--mono);font-size:10px;line-height:1.9;}
+.log-ok{color:#66bb6a;}.log-err{color:#ef5350;}.log-dry{color:#ffa726;}.log-info{color:#78909c;}
+table{width:100%;border-collapse:collapse;font-size:11px;}
+th{text-align:left;padding:7px 8px;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);}
+td{padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--gray);}
+.badge-red{color:var(--red);border:1px solid var(--red-border);border-radius:3px;padding:2px 6px;font-size:10px;background:var(--red-light);}
+.badge-green{color:var(--green);border:1px solid #c8e6c9;border-radius:3px;padding:2px 6px;font-size:10px;background:#f1f8f1;}
+.badge-gray{color:var(--muted);border:1px solid var(--border);border-radius:3px;padding:2px 6px;font-size:10px;background:var(--gray);}
+#toast{position:fixed;bottom:20px;right:20px;padding:10px 16px;border-radius:6px;font-size:12px;font-weight:600;opacity:0;transform:translateY(8px);transition:all .25s;z-index:999;pointer-events:none;}
+#toast.show{opacity:1;transform:translateY(0);}
+#toast.success{background:var(--green);color:white;}
+#toast.error{background:var(--red);color:white;}
+#toast.info{background:var(--black);color:white;}
+.manage-card{background:var(--gray);border:1px solid var(--border);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:9px;}
+.result-txt{font-family:var(--mono);font-size:10px;color:var(--muted);min-height:14px;padding:3px 0;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--gray3);border-radius:2px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <div class="logo-text"><span class="logo-lux">LUX</span><span class="logo-olor">OLOR</span></div>
+    <div class="logo-sep"></div>
+    <div class="logo-sub">Envoi RH</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div id="sys-bar">
+      <span id="sys-ram">RAM —</span>
+      <span style="color:var(--border);">|</span>
+      <span id="sys-disk">Disque —</span>
+    </div>
+    <div id="driver-bar">
+      <span id="driver-status-text">Verification...</span>
+      <button id="btn-update-driver" onclick="doUpdateDriver()">Mettre a jour</button>
+    </div>
+  </div>
+</header>
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('envoi',this)">Envoi</div>
+  <div class="tab" onclick="switchTab('gestion',this)">Gestion</div>
+</div>
+<div id="tab-envoi" class="tab-content active">
+<div class="layout">
+<div class="sidebar">
+  <div class="card">
+    <div class="section-title">Fichier Excel</div>
+    <button class="excel-btn" id="excel-btn" onclick="chooseExcel()">&#128197; <span id="excel-label">Choisir un fichier...</span></button>
+  </div>
+  <div class="card">
+    <div class="section-title">Contenu a envoyer</div>
+    <label class="chk-label"><input type="checkbox" id="chk-pdf" checked onchange="updateMode()"> PDF</label>
+    <label class="chk-label"><input type="checkbox" id="chk-video" onchange="updateMode()"> Video</label>
+    <label class="chk-label"><input type="checkbox" id="chk-image" onchange="updateMode()"> Image</label>
+    <label class="chk-label"><input type="checkbox" id="chk-document" onchange="updateMode()"> Document</label>
+    <label class="chk-label"><input type="checkbox" id="chk-audio" onchange="updateMode()"> Audio</label>
+    <div id="mode-preview" class="mode-preview">Mode : PDF</div>
+  </div>
+  <div class="card">
+    <div class="section-title">Message global</div>
+    <textarea id="global-msg" placeholder="Votre message..."></textarea>
+  </div>
+  <div class="card">
+    <div class="section-title">Actions</div>
+    <button class="btn-primary" id="btn-launch" onclick="lancerEnvoi(false)">Lancer l envoi</button>
+    <button class="btn-secondary" id="btn-dry" onclick="lancerEnvoi(true)">Simulation</button>
+    <button class="btn-secondary" onclick="refreshErrors()">Rafraichir erreurs</button>
+  </div>
+</div>
+<div class="main">
+  <div class="stats">
+    <div class="stat"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Total</div></div>
+    <div class="stat"><div class="stat-num green" id="stat-sent">0</div><div class="stat-label">Envoyes</div></div>
+    <div class="stat"><div class="stat-num red" id="stat-errors">0</div><div class="stat-label">Erreurs</div></div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-header">
+      <span class="progress-title">Progression</span>
+      <span class="progress-count" id="prog-count">0 / 0</span>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-bar"></div></div>
+    <div class="progress-sub">
+      <span class="progress-txt" id="prog-current">En attente...</span>
+      <span class="progress-txt" id="prog-eta"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-title" style="margin-bottom:9px;">Journal</div>
+    <div id="log"><span class="log-info">Pret.</span></div>
+  </div>
+  <div id="errors-section" style="display:none;">
+    <div class="card">
+      <div class="section-title" style="margin-bottom:10px;">Entrees en erreur</div>
+      <table><thead><tr><th>Nom</th><th>Numero</th><th>Cause</th><th>Nouveau num</th><th>Actions</th></tr></thead><tbody id="errors-body"></tbody></table>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+<div id="tab-gestion" class="tab-content">
+<div style="padding:16px;height:calc(100vh - 87px);overflow-y:auto;background:var(--white);display:flex;flex-direction:column;gap:14px;">
+  <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px;">
+    <span style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);">Excel charge</span>
+    <span id="g-excel-name" style="font-family:var(--mono);font-size:11px;color:var(--black);">-</span>
+    <button onclick="loadGestion()" style="margin-left:auto;background:var(--red);color:white;border:none;border-radius:5px;padding:5px 14px;font-size:11px;font-weight:600;cursor:pointer;">Charger les employes</button>
+  </div>
+  <div class="card">
+    <div class="section-title" style="margin-bottom:10px;">Liste des employes</div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Feuille</th><th>Nom et Prenom</th><th>Telephone</th><th>Statut</th><th style="text-align:center;">Actions</th></tr></thead>
+        <tbody id="g-employees-body"><tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">Cliquez sur Charger les employes</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
+    <div class="manage-card">
+      <div class="section-title">Ajouter un employe</div>
+      <select id="g-sheet-add-new"><option value="">- Feuille -</option></select>
+      <input type="text" id="g-nom-add-new" placeholder="NOM et Prenom">
+      <input type="text" id="g-num-add-new" placeholder="Numero de telephone">
+      <button class="btn-primary" onclick="ajouterLigneNew()">Ajouter</button>
+      <div class="result-txt" id="g-result-add-new"></div>
+    </div>
+    <div class="manage-card">
+      <div class="section-title">Associer un PDF</div>
+      <select id="g-emp-map"><option value="">- Choisir employe -</option></select>
+      <select id="g-pdf-map"><option value="">- Choisir PDF -</option></select>
+      <button class="btn-primary" onclick="associerPDFNew()">Associer et Sync Drive</button>
+      <div class="result-txt" id="g-result-map-new"></div>
+    </div>
+    <div class="manage-card">
+      <div class="section-title">Renommer un PDF</div>
+      <select id="g-pdf-ren-new"><option value="">- Choisir PDF -</option></select>
+      <input type="text" id="g-basename-ren-new" placeholder="Nouveau nom sans .pdf">
+      <button class="btn-primary" onclick="renommerPDFNew()">Renommer local et Drive</button>
+      <div class="result-txt" id="g-result-ren-new"></div>
+    </div>
+  </div>
+</div>
+</div>
+<div id="toast"></div>
+<script src="/eel.js"></script>
+<script>
+let currentMode='pdf',sentCount=0,totalCount=0,errorCount=0;
+let employees=[];
+
+function switchTab(name,el){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  el.classList.add('active');
+  if(name==='gestion')loadGestion();
+}
+
+function updateMode(){
+  const all=['pdf','video','image','document','audio'];
+  const labels={'pdf':'PDF','video':'Video','image':'Image','document':'Document','audio':'Audio'};
+  const selected=all.filter(c=>document.getElementById('chk-'+c).checked);
+  if(selected.length===0){currentMode='none';}
+  else if(selected.length===all.length){currentMode='both';}
+  else{currentMode=selected.join('_');}
+  document.getElementById('mode-preview').textContent='Mode : '+(selected.length===0?'Aucun':selected.map(s=>labels[s]).join(' + '));
+}
+
+async function chooseExcel(){
+  const path=await eel.choose_excel_file()();
+  if(path){
+    const name=path.split(/[\\/]/).pop();
+    document.getElementById('excel-label').textContent=name;
+    document.getElementById('excel-btn').classList.add('selected');
+    addLog('Excel : '+name,'info');
+  }
+}
+
+async function lancerEnvoi(dryRun){
+  sentCount=0;errorCount=0;updateStats(0,0,0);
+  document.getElementById('btn-launch').disabled=true;
+  document.getElementById('btn-dry').disabled=true;
+  document.getElementById('log').innerHTML='';
+  addLog(dryRun?'Simulation...':'Envoi demarre...','info');
+  const globalMsg=document.getElementById('global-msg').value.trim()||null;
+  const result=await eel.launch_process(null,globalMsg,dryRun,currentMode)();
+  addLog(result,dryRun?'dry':'ok');
+  await refreshErrors();
+}
+
+eel.expose(update_progress);
+function update_progress(sent,total,nom,num){
+  sentCount=sent;totalCount=total;
+  const pct=total>0?Math.round(sent/total*100):0;
+  document.getElementById('prog-bar').style.width=pct+'%';
+  document.getElementById('prog-count').textContent=sent+' / '+total;
+  document.getElementById('prog-current').textContent=nom?nom+' - '+num:'';
+  updateStats(total,sent,errorCount);
+}
+
+eel.expose(update_eta);
+function update_eta(s){
+  if(s<=0){document.getElementById('prog-eta').textContent='';return;}
+  const m=Math.floor(s/60);
+  document.getElementById('prog-eta').textContent=(m>0?m+'min ':'')+s%60+'s';
+}
+
+eel.expose(enable_buttons);
+function enable_buttons(){
+  document.getElementById('btn-launch').disabled=false;
+  document.getElementById('btn-dry').disabled=false;
+  addLog('Termine.','ok');
+}
+
+eel.expose(show_toast);
+function show_toast(msg,type){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='show '+type;
+  setTimeout(()=>{t.className='';},4000);
+}
+
+async function refreshErrors(){
+  const errors=await eel.get_failed_entries()();
+  errorCount=errors.length;
+  updateStats(totalCount,sentCount,errorCount);
+  const section=document.getElementById('errors-section');
+  const tbody=document.getElementById('errors-body');
+  tbody.innerHTML='';
+  if(errors.length===0){section.style.display='none';return;}
+  section.style.display='block';
+  errors.forEach(e=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td>'+(e.nom||'-')+'</td><td>'+(e.numero||'-')+'</td><td><span class="badge-red">'+e.cause+'</span></td><td><input class="input-inline" id="num-'+e.index+'" value="'+(e.numero||'')+'"></td><td style="display:flex;gap:5px;"><button class="btn-green" onclick="retrySend('+e.index+')">Renvoyer</button><button class="btn-red" onclick="supprimerErreur('+e.index+')">Supprimer</button></td>';
+    tbody.appendChild(tr);
+  });
+}
+
+async function retrySend(index){
+  const newNum=document.getElementById('num-'+index).value.trim();
+  if(!newNum){show_toast('Numero requis','error');return;}
+  const result=await eel.retry_send(index,newNum)();
+  addLog(result,result.startsWith('OK')||result.includes('OK')?'ok':'err');
+  show_toast(result,result.includes('OK')?'success':'error');
+  await refreshErrors();
+}
+
+async function supprimerErreur(index){
+  const result=await eel.delete_excel_row(index)();
+  addLog(result,'info');show_toast(result,'info');
+  await refreshErrors();
+}
+
+async function loadGestion(){
+  employees=await eel.get_employees()();
+  const sheets=await eel.list_excel_sheets()();
+  const pdfs=await eel.list_pdfs()();
+
+  const tbody=document.getElementById('g-employees-body');
+  tbody.innerHTML='';
+  if(employees.length===0){
+    tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">Aucun employe trouve</td></tr>';
+    return;
+  }
+
+  employees.forEach(e=>{
+    const tr=document.createElement('tr');
+    const statBadge=e.statut.toLowerCase()==='envoyé'||e.statut.toLowerCase()==='envoye'
+      ?'<span class="badge-green">Envoye</span>'
+      :e.statut?'<span class="badge-red">'+e.statut+'</span>'
+      :'<span class="badge-gray">-</span>';
+    tr.innerHTML=
+      '<td style="color:var(--muted)">'+e.sheet+'</td>'+
+      '<td style="font-weight:500">'+e.nom+'</td>'+
+      '<td><input class="input-inline" id="tel-'+e.index+'" value="'+(e.numero||'')+'" style="width:130px;"></td>'+
+      '<td>'+statBadge+'</td>'+
+      '<td style="display:flex;gap:4px;flex-wrap:wrap;">'+
+        '<button class="btn-green" style="font-size:10px;padding:3px 7px;" onclick="saveNum('+e.index+',\''+e.sheet+'\')">Sauver num</button>'+
+        '<button class="btn-red" style="font-size:10px;padding:3px 7px;" onclick="supprimerEmp('+e.index+')">Supprimer</button>'+
+      '</td>';
+    tbody.appendChild(tr);
+  });
+
+  const empSel=document.getElementById('g-emp-map');
+  empSel.innerHTML='<option value="">- Choisir employe -</option>';
+  employees.forEach(e=>{
+    const o=document.createElement('option');
+    o.value=JSON.stringify({index:e.index,sheet:e.sheet});
+    o.textContent=e.nom+' ('+e.sheet+')';
+    empSel.appendChild(o);
+  });
+
+  const pdfSel=document.getElementById('g-pdf-map');
+  const pdfRen=document.getElementById('g-pdf-ren-new');
+  pdfSel.innerHTML='<option value="">- Choisir PDF -</option>';
+  pdfRen.innerHTML='<option value="">- Choisir PDF -</option>';
+  pdfs.forEach(p=>{
+    const name=p.replace('.pdf','');
+    [pdfSel,pdfRen].forEach(sel=>{
+      const o=document.createElement('option');
+      o.value=name;o.textContent=p;
+      sel.appendChild(o);
+    });
+  });
+
+  const sheetSel=document.getElementById('g-sheet-add-new');
+  sheetSel.innerHTML='<option value="">- Feuille -</option>';
+  sheets.forEach(s=>{
+    const o=document.createElement('option');
+    o.value=s;o.textContent=s;
+    sheetSel.appendChild(o);
+  });
+}
+
+async function saveNum(index,sheet){
+  const num=document.getElementById('tel-'+index).value.trim();
+  if(!num){show_toast('Numero requis','error');return;}
+  const result=await eel.correct_excel_num(sheet,index,num)();
+  show_toast(result,result.includes('corrige')||result.includes('corrigé')?'success':'error');
+  await loadGestion();
+}
+
+async function supprimerEmp(index){
+  if(!confirm('Supprimer cet employe ?'))return;
+  const result=await eel.delete_excel_row(index)();
+  show_toast(result,'info');
+  await loadGestion();
+}
+
+async function ajouterLigneNew(){
+  const sheet=document.getElementById('g-sheet-add-new').value;
+  const nom=document.getElementById('g-nom-add-new').value.trim();
+  const num=document.getElementById('g-num-add-new').value.trim();
+  if(!nom||!num){show_toast('Nom et numero requis','error');return;}
+  const result=await eel.add_excel_row(sheet,nom,num)();
+  document.getElementById('g-result-add-new').textContent=result;
+  show_toast(result,result.includes('ajoutee')||result.includes('ajoutée')?'success':'error');
+  document.getElementById('g-nom-add-new').value='';
+  document.getElementById('g-num-add-new').value='';
+  await loadGestion();
+}
+
+async function associerPDFNew(){
+  const empVal=document.getElementById('g-emp-map').value;
+  const pdfName=document.getElementById('g-pdf-map').value;
+  if(!empVal||!pdfName){show_toast('Choisissez employe et PDF','error');return;}
+  const emp=JSON.parse(empVal);
+  const result=await eel.map_pdf_entry(emp.index,pdfName)();
+  document.getElementById('g-result-map-new').textContent=result;
+  show_toast(result,result.startsWith('OK')||result.includes('jour')?'success':'error');
+  await loadGestion();
+}
+
+async function renommerPDFNew(){
+  const oldName=document.getElementById('g-pdf-ren-new').value;
+  const newName=document.getElementById('g-basename-ren-new').value.trim();
+  if(!oldName||!newName){show_toast('Choisissez PDF et entrez nouveau nom','error');return;}
+  const emp=employees.find(e=>e.nom.toLowerCase().replace(/ /g,'')==oldName.toLowerCase().replace(/ /g,''));
+  if(!emp){show_toast('Employe non trouve pour ce PDF','error');return;}
+  const result=await eel.rename_local_pdf_only(emp.index,newName)();
+  document.getElementById('g-result-ren-new').textContent=result;
+  show_toast(result,result.startsWith('OK')||result.includes('renomme')||result.includes('renommé')?'success':'error');
+  await loadGestion();
+}
+
+async function checkDriverUpdate(){
+  try{
+    const r=await eel.check_chromedriver_update()();
+    document.getElementById('driver-status-text').textContent=r.message;
+    const btn=document.getElementById('btn-update-driver');
+    const bar=document.getElementById('driver-bar');
+    if(r.needs_update){btn.style.display='inline-block';bar.style.borderColor='var(--red)';}
+    else{btn.style.display='none';bar.style.borderColor='#c8e6c9';}
+  }catch(e){document.getElementById('driver-status-text').textContent='Verification impossible';}
+}
+
+async function doUpdateDriver(){
+  const btn=document.getElementById('btn-update-driver');
+  btn.disabled=true;btn.textContent='...';
+  await eel.update_chromedriver()();
+  await checkDriverUpdate();
+  btn.disabled=false;btn.textContent='Mettre a jour';
+}
+
+eel.expose(update_driver_status);
+function update_driver_status(msg){document.getElementById('driver-status-text').textContent=msg;}
+
+async function loadSysInfo(){
+  try{
+    const r=await eel.get_system_info()();
+    document.getElementById('sys-ram').textContent='RAM '+r.ram_used+'GB/'+r.ram_total+'GB';
+    document.getElementById('sys-disk').textContent='Disque '+r.disk_free+'GB libre';
+  }catch(e){}
+}
+
+function addLog(msg,type){
+  const log=document.getElementById('log');
+  const line=document.createElement('div');
+  line.className='log-'+(type||'info');
+  line.textContent='['+new Date().toLocaleTimeString()+'] '+msg;
+  log.appendChild(line);log.scrollTop=log.scrollHeight;
+}
+
+function updateStats(total,sent,errors){
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-sent').textContent=sent;
+  document.getElementById('stat-errors').textContent=errors;
+}
+
+window.addEventListener('load',()=>{checkDriverUpdate();refreshErrors();loadSysInfo();});
+</script>
+</body>
+</html>

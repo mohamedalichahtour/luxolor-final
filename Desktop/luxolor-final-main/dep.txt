@@ -1,0 +1,2 @@
+python -m pip install eel pandas openpyxl selenium==4.9.0 pydrive2 oauth2client google-api-python-client google-auth gevent gevent-websocket
+

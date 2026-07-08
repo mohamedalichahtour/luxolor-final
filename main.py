@@ -63,6 +63,26 @@ def sha256sum(path):
         while chunk := f.read(8192):
             h.update(chunk)
     return h.hexdigest()
+
+
+def find_nom_column(df):
+    """
+    Trouve la colonne du nom de l'employe, tolerant aux variations
+    d'accents/espaces/format (ex: 'NOM & Prénom', 'Nom et Prenom', 'NOM&PRENOM').
+    Evite les bugs de colonne introuvable dus a des differences d'encodage.
+    """
+    for col in df.columns:
+        clean = str(col).strip().lower()
+        clean = clean.replace('é', 'e').replace('è', 'e').replace('ê', 'e')
+        clean = clean.replace('&', 'et').replace(' ', '').replace('-', '')
+        if clean in ('nometprenom', 'nomprenom', 'nom', 'nomcomplet'):
+            return col
+    # Fallback : premiere colonne texte non-Telephone/statut
+    for col in df.columns:
+        clean = str(col).strip().lower()
+        if clean not in ('telephone', 'statut'):
+            return col
+    return df.columns[0]
  
  
 def save_cache():
@@ -80,6 +100,9 @@ def save_cache():
  
  
 def auth_drive():
+    secrets = os.path.join(APP_DIR, 'client_secrets.json')
+    if not os.path.exists(secrets):
+        raise Exception("client_secrets.json introuvable - Drive non disponible")
     creds = os.path.join(APP_DIR, 'mycreds.txt')
     g = GoogleAuth()
     g.LoadCredentialsFile(creds)
@@ -419,8 +442,15 @@ def launch_process(messages=None, global_message=None, dry_run=False, send_mode=
     global link_cache, failed_entries
     failed_entries = []
     rapport        = []
- 
-    drive = auth_drive() if not dry_run else None
+
+    if not dry_run:
+        try:
+            drive = auth_drive()
+        except Exception as e:
+            return f"❌ Connexion Google Drive impossible : {e}"
+    else:
+        drive = None
+
     if os.path.exists(CACHE_FILE):
         link_cache = json.load(open(CACHE_FILE, 'r', encoding='utf-8'))
     build_pdf_links_from_cache()
@@ -486,6 +516,8 @@ def launch_process(messages=None, global_message=None, dry_run=False, send_mode=
                 build_pdf_links_from_cache()
             else:
                 rapport.append(f'[DRY-RUN] Audio à uploader : {fn}')
+
+    if not dry_run:
         save_cache()
  
     # ── 3) Lecture Excel ──────────────────────────────────────────────────────
@@ -520,11 +552,12 @@ def launch_process(messages=None, global_message=None, dry_run=False, send_mode=
         if 'statut' not in df.columns:
             df['statut'] = ''
         df = df.astype(object)
+        nom_col = find_nom_column(df)
         for idx, row in df.iterrows():
-            nom_cell = str(row.get('NOM & Prénom', '') or '').strip()
+            nom_cell = str(row.get(nom_col, '') or '').strip()
             num      = str(row.get('Telephone', '') or '').strip()
             stat     = str(row.get('statut', '') or '').lower()
-            if not nom_cell or not num or stat in ('envoyé', 'envoye', 'envoyé'):
+            if not nom_cell or not num or stat in ('envoyé', 'envoye'):
                 continue
             total_to_send += 1
         sheets[sheet] = df
@@ -534,13 +567,14 @@ def launch_process(messages=None, global_message=None, dry_run=False, send_mode=
  
     # ── 5) Boucle d'envoi ─────────────────────────────────────────────────────
     for sheet, df in sheets.items():
+        nom_col = find_nom_column(df)
         for idx, row in df.iterrows():
-            nom_cell = str(row.get('NOM & Prénom', '') or '').strip()
+            nom_cell = str(row.get(nom_col, '') or '').strip()
             nom_key  = nom_cell.lower().replace(' ', '')
             num      = str(row.get('Telephone', '') or '').strip()
             stat     = str(row.get('statut', '') or '').lower()
  
-            if not nom_cell or not num or stat in ('envoyé', 'envoye', 'envoyé'):
+            if not nom_cell or not num or stat in ('envoyé', 'envoye'):
                 continue
  
             # Normalisation numéro tunisien
@@ -671,8 +705,9 @@ def get_failed_entries():
         for sheet, df in sheets.items():
             if 'statut' not in df.columns:
                 df['statut'] = ''
+            nom_col = find_nom_column(df)
             for idx, row in df.iterrows():
-                nom_cell = str(row.get('NOM & Prénom', '') or '').strip()
+                nom_cell = str(row.get(nom_col, '') or '').strip()
                 num      = str(row.get('Telephone', '') or '').strip()
                 stat     = str(row.get('statut', '') or '').lower()
                 if not nom_cell or not num or stat in ('pdf introuvable', 'erreur', ''):
@@ -703,38 +738,41 @@ def retry_send(index, new_num, custom_msg=None):
     if entry['index'] not in df.index:
         return "❌ Ligne introuvable dans la feuille."
  
-    nom_cell = str(df.at[entry['index'], 'NOM & Prénom']).strip()
+    nom_cell = str(df.at[entry['index'], find_nom_column(df)]).strip()
  
     pdf_path = os.path.join(PDF_FOLDER, nom_cell + ".pdf")
     if not os.path.exists(pdf_path) or os.path.getsize(pdf_path) == 0:
         return f"❌ PDF introuvable ou vide pour {nom_cell}."
  
-    # FIX 1 : auth_drive() appelé une seule fois pour PDF + vidéo
+    # auth_drive() appelé une seule fois pour PDF + vidéo
     drive       = None
     cache_dirty = False
- 
-    sha = sha256sum(pdf_path)
-    if sha not in link_cache:
-        drive = auth_drive()
-        link_cache[sha] = upload_file_to_drive(drive, pdf_path, nom_cell + ".pdf", file_type='pdf')
-        cache_dirty = True
-        build_pdf_links_from_cache()
- 
-    # Vidéo optionnelle
-    video_link = None
-    for ext in VIDEO_EXTENSIONS:
-        vpath = os.path.join(VIDEO_FOLDER, nom_cell + ext)
-        if os.path.exists(vpath) and os.path.getsize(vpath) > 0:
-            vsha = sha256sum(vpath)
-            if vsha not in link_cache:
-                if drive is None:
-                    drive = auth_drive()   # réutilise la session ouverte si déjà authentifié
-                link_cache[vsha] = upload_file_to_drive(drive, vpath, nom_cell + ext, file_type='video')
-                cache_dirty = True
-                build_pdf_links_from_cache()
-            video_link = get_video_link_by_nom(nom_cell)
-            break
- 
+
+    try:
+        sha = sha256sum(pdf_path)
+        if sha not in link_cache:
+            drive = auth_drive()
+            link_cache[sha] = upload_file_to_drive(drive, pdf_path, nom_cell + ".pdf", file_type='pdf')
+            cache_dirty = True
+            build_pdf_links_from_cache()
+
+        # Vidéo optionnelle
+        video_link = None
+        for ext in VIDEO_EXTENSIONS:
+            vpath = os.path.join(VIDEO_FOLDER, nom_cell + ext)
+            if os.path.exists(vpath) and os.path.getsize(vpath) > 0:
+                vsha = sha256sum(vpath)
+                if vsha not in link_cache:
+                    if drive is None:
+                        drive = auth_drive()   # réutilise la session ouverte si déjà authentifié
+                    link_cache[vsha] = upload_file_to_drive(drive, vpath, nom_cell + ext, file_type='video')
+                    cache_dirty = True
+                    build_pdf_links_from_cache()
+                video_link = get_video_link_by_nom(nom_cell)
+                break
+    except Exception as e:
+        return f"❌ Erreur synchronisation Drive : {e}"
+
     if cache_dirty:
         save_cache()
  
@@ -778,57 +816,79 @@ def retry_send(index, new_num, custom_msg=None):
 def map_pdf_entry(index, new_basename):
     if not EXCEL_FILE or not os.path.exists(EXCEL_FILE):
         return "❌ Aucun fichier Excel sélectionné."
-    sheets = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
+    try:
+        sheets = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
+    except Exception as e:
+        return f"❌ Erreur lecture Excel : {e}"
     found  = False
     for sheet, df in sheets.items():
         if index in df.index:
-            df.at[index, 'NOM & Prénom'] = new_basename
+            df.at[index, find_nom_column(df)] = new_basename
             sheets[sheet] = df
             found = True
             break
     if not found:
         return "❌ Entrée introuvable."
-    with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
-        for nm, dfx in sheets.items():
-            dfx.to_excel(w, sheet_name=nm, index=False)
- 
+    try:
+        with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
+            for nm, dfx in sheets.items():
+                dfx.to_excel(w, sheet_name=nm, index=False)
+    except PermissionError:
+        return "❌ Fichier Excel ouvert dans une autre application. Fermez-le puis réessayez."
+    except Exception as e:
+        return f"❌ Erreur écriture Excel : {e}"
+
     pdf_path = os.path.join(PDF_FOLDER, new_basename + ".pdf")
     if not os.path.exists(pdf_path):
-        return f"❌ Le fichier {new_basename}.pdf n'existe pas dans le dossier pdfs."
+        return f"✅ Excel mis à jour → {new_basename}, mais aucun fichier {new_basename}.pdf trouvé dans pdfs/ (rien à synchroniser sur Drive)."
     sha = sha256sum(pdf_path)
-    if sha not in link_cache:
+    if sha in link_cache:
+        return f"✅ NOM & Prénom mis à jour → {new_basename}.pdf (déjà présent sur Drive, aucun doublon créé)"
+    try:
         drive = auth_drive()
         link_cache[sha] = upload_file_to_drive(drive, pdf_path, new_basename + ".pdf", file_type='pdf')
         save_cache()
         build_pdf_links_from_cache()
-    return f"✅ NOM & Prénom mis à jour → {new_basename}.pdf (synchronisé avec Drive)"
+        return f"✅ NOM & Prénom mis à jour → {new_basename}.pdf (synchronisé avec Drive)"
+    except Exception as e:
+        return f"✅ Excel mis à jour → {new_basename}, mais échec synchronisation Drive : {e}"
  
  
 @eel.expose
 def rename_local_pdf_only(index, new_basename):
     if not EXCEL_FILE or not os.path.exists(EXCEL_FILE):
         return "❌ Aucun fichier Excel sélectionné."
-    sheets    = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
+    try:
+        sheets = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
+    except Exception as e:
+        return f"❌ Erreur lecture Excel : {e}"
     found_nom = None
     for sheet, df in sheets.items():
         if index in df.index:
-            found_nom = str(df.at[index, 'NOM & Prénom']).strip()
+            found_nom = str(df.at[index, find_nom_column(df)]).strip()
             break
     if not found_nom:
         return "❌ Entrée introuvable."
- 
-    old = os.path.join(PDF_FOLDER, found_nom + ".pdf")
-    new = os.path.join(PDF_FOLDER, new_basename + ".pdf")
-    if os.path.exists(old):
-        os.rename(old, new)
- 
+
+    old_path = os.path.join(PDF_FOLDER, found_nom + ".pdf")
+    new_path = os.path.join(PDF_FOLDER, new_basename + ".pdf")
+    if os.path.exists(old_path):
+        try:
+            os.rename(old_path, new_path)
+        except PermissionError:
+            return f"❌ Le fichier {found_nom}.pdf est ouvert dans une autre application. Fermez-le et réessayez."
+        except Exception as e:
+            return f"❌ Erreur renommage local : {e}"
+    elif not os.path.exists(new_path):
+        return f"❌ Aucun fichier {found_nom}.pdf trouvé dans pdfs/."
+
     sha_key = next(
         (sha for sha, info in link_cache.items()
          if found_nom.lower() in os.path.splitext(info['filename'])[0].lower()),
         None
     )
     if not sha_key:
-        return "❌ PDF introuvable dans le cache."
+        return f"✅ Fichier renommé localement → {new_basename}.pdf (jamais uploadé sur Drive, rien à synchroniser)."
     meta = link_cache[sha_key]
     try:
         drive = auth_drive()
@@ -837,14 +897,137 @@ def rename_local_pdf_only(index, new_basename):
         fdrv.Upload()
         time.sleep(1)
     except Exception as e:
-        return f"❌ Erreur upload Drive : {e}"
- 
+        return f"✅ Fichier renommé localement → {new_basename}.pdf, mais échec synchronisation Drive : {e}"
+
     meta['filename'] = new_basename + ".pdf"
     save_cache()
     build_pdf_links_from_cache()
     return f"✅ Fichier renommé local + Drive → {new_basename}.pdf"
  
  
+
+@eel.expose
+def list_images():
+    exts = ('.jpg','.jpeg','.png','.gif','.bmp','.webp')
+    return sorted(f for f in os.listdir(IMAGE_FOLDER) if f.lower().endswith(exts))
+
+@eel.expose
+def list_documents():
+    exts = ('.pdf','.doc','.docx','.xls','.xlsx','.ppt','.pptx','.txt')
+    return sorted(f for f in os.listdir(DOCUMENT_FOLDER) if f.lower().endswith(exts))
+
+@eel.expose
+def list_audios():
+    exts = ('.mp3','.wav','.ogg','.m4a','.aac','.flac')
+    return sorted(f for f in os.listdir(AUDIO_FOLDER) if f.lower().endswith(exts))
+
+@eel.expose
+def rename_file_by_type(index, new_basename, file_type):
+    if not EXCEL_FILE or not os.path.exists(EXCEL_FILE):
+        return 'Aucun fichier Excel selectionne.'
+    try:
+        sheets = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
+    except Exception as e:
+        return 'Erreur lecture Excel : ' + str(e)
+    found_nom = None
+    for sheet, df in sheets.items():
+        if index in df.index:
+            found_nom = str(df.at[index, find_nom_column(df)]).strip()
+            break
+    if not found_nom:
+        return 'Entree introuvable.'
+    folders = {'pdf': PDF_FOLDER, 'video': VIDEO_FOLDER, 'image': IMAGE_FOLDER, 'document': DOCUMENT_FOLDER, 'audio': AUDIO_FOLDER}
+    folder = folders.get(file_type, PDF_FOLDER)
+    all_files = os.listdir(folder)
+    old_file = next((f for f in all_files if os.path.splitext(f)[0].lower() == found_nom.lower()), None)
+    if not old_file:
+        return 'Fichier introuvable pour : ' + found_nom + ' (dossier ' + file_type + 's/)'
+    ext = os.path.splitext(old_file)[1]
+    old_path = os.path.join(folder, old_file)
+    new_path = os.path.join(folder, new_basename + ext)
+    try:
+        os.rename(old_path, new_path)
+    except PermissionError:
+        return 'Erreur : Fichier ouvert. Fermez-le et reessayez.'
+    except Exception as e:
+        return 'Erreur : ' + str(e)
+
+    # Synchronisation Drive (meme logique que pour les PDF)
+    sha_key = next(
+        (sha for sha, info in link_cache.items()
+         if found_nom.lower() in os.path.splitext(info['filename'])[0].lower()
+         and info.get('type') == file_type),
+        None
+    )
+    if not sha_key:
+        return 'OK Fichier renomme localement : ' + new_basename + ext + ' (jamais uploade sur Drive, rien a synchroniser)'
+    try:
+        meta = link_cache[sha_key]
+        drive = auth_drive()
+        fdrv = drive.CreateFile({'id': meta['id']})
+        fdrv['title'] = new_basename + ext
+        fdrv.Upload()
+        meta['filename'] = new_basename + ext
+        save_cache()
+        build_pdf_links_from_cache()
+        return 'OK Fichier renomme local + Drive : ' + new_basename + ext
+    except Exception as e:
+        return 'OK Fichier renomme localement : ' + new_basename + ext + ', mais echec synchronisation Drive : ' + str(e)
+
+@eel.expose
+def map_file_entry(index, new_basename, file_type):
+    if not EXCEL_FILE or not os.path.exists(EXCEL_FILE):
+        return 'Aucun fichier Excel selectionne.'
+    try:
+        sheets = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
+    except Exception as e:
+        return 'Erreur lecture Excel : ' + str(e)
+    found = False
+    for sheet, df in sheets.items():
+        if index in df.index:
+            df.at[index, find_nom_column(df)] = new_basename
+            sheets[sheet] = df
+            found = True
+            break
+    if not found:
+        return 'Entree introuvable.'
+    try:
+        with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
+            for nm, dfx in sheets.items():
+                dfx.to_excel(w, sheet_name=nm, index=False)
+    except PermissionError:
+        return 'Erreur : Fermez le fichier Excel avant de modifier !'
+    except Exception as e:
+        return 'Erreur : ' + str(e)
+
+    # Synchronisation Drive (meme logique que pour les PDF)
+    folders = {'pdf': PDF_FOLDER, 'video': VIDEO_FOLDER, 'image': IMAGE_FOLDER, 'document': DOCUMENT_FOLDER, 'audio': AUDIO_FOLDER}
+    exts_by_type = {
+        'pdf': ('.pdf',), 'video': VIDEO_EXTENSIONS, 'image': IMAGE_EXTENSIONS,
+        'document': DOCUMENT_EXTENSIONS, 'audio': AUDIO_EXTENSIONS
+    }
+    folder = folders.get(file_type, PDF_FOLDER)
+    exts = exts_by_type.get(file_type, ('.pdf',))
+    matching_file = next(
+        (f for f in os.listdir(folder)
+         if os.path.splitext(f)[0].lower() == new_basename.lower() and f.lower().endswith(exts)),
+        None
+    )
+    if not matching_file:
+        return 'OK Excel mis a jour : ' + new_basename + ' (aucun fichier ' + new_basename + ' trouve dans ' + file_type + 's/, rien a synchroniser sur Drive)'
+    full_path = os.path.join(folder, matching_file)
+    sha = sha256sum(full_path)
+    if sha in link_cache:
+        return 'OK Excel mis a jour : ' + new_basename + ' (deja present sur Drive, aucun doublon cree)'
+    try:
+        drive = auth_drive()
+        link_cache[sha] = upload_file_to_drive(drive, full_path, matching_file, file_type=file_type)
+        save_cache()
+        build_pdf_links_from_cache()
+        return 'OK Excel mis a jour : ' + new_basename + ' (synchronise avec Drive)'
+    except Exception as e:
+        return 'OK Excel mis a jour : ' + new_basename + ', mais echec synchronisation Drive : ' + str(e)
+
 @eel.expose
 def delete_excel_row(index):
     if not EXCEL_FILE or not os.path.exists(EXCEL_FILE):
@@ -860,9 +1043,12 @@ def delete_excel_row(index):
                 found = True
         if not found:
             return "❌ Ligne non trouvée."
-        with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
-            for nm, dfx in sheets.items():
-                dfx.to_excel(w, sheet_name=nm, index=False)
+        try:
+            with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
+                for nm, dfx in sheets.items():
+                    dfx.to_excel(w, sheet_name=nm, index=False)
+        except PermissionError:
+            return "❌ Fichier Excel ouvert dans une autre application. Fermez-le puis réessayez."
         global failed_entries
         failed_entries = [e for e in failed_entries if e['index'] != index]
         return "Ligne supprimée du fichier Excel."
@@ -883,9 +1069,12 @@ def add_excel_row(sheet, nom, num):
         new_row = {'NOM & Prénom': nom, 'Telephone': num, 'statut': ''}
         df      = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
         sheets[sheet] = df
-        with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
-            for nm, dfx in sheets.items():
-                dfx.to_excel(w, sheet_name=nm, index=False)
+        try:
+            with pd.ExcelWriter(EXCEL_FILE, engine='openpyxl', mode='w') as w:
+                for nm, dfx in sheets.items():
+                    dfx.to_excel(w, sheet_name=nm, index=False)
+        except PermissionError:
+            return "❌ Fichier Excel ouvert dans une autre application. Fermez-le puis réessayez."
         return f"Ligne ajoutée à la feuille '{sheet}'."
     except Exception as e:
         return f"❌ Erreur ajout : {e}"
@@ -903,6 +1092,20 @@ def list_excel_sheets():
  
  
 # ─── Lancement ────────────────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════════════════════
+# Charger le cache Drive existant AU DEMARRAGE (avant toute action utilisateur)
+# Sans ceci, chaque fonction de Gestion (Associer/Renommer) pense qu'aucun
+# fichier n'a jamais ete uploade -> doublons sur Drive + "introuvable dans
+# le cache" meme pour des fichiers deja synchronises.
+# ═══════════════════════════════════════════════════════════════════════════
+if os.path.exists(CACHE_FILE):
+    try:
+        with open(CACHE_FILE, 'r', encoding='utf-8') as _f:
+            link_cache = json.load(_f)
+        build_pdf_links_from_cache()
+    except Exception:
+        link_cache = {}
+
 if __name__ == '__main__':
     eel.start('index.html', size=(800, 600), port=0)  # port=0 = port libre automatique
 
@@ -933,8 +1136,9 @@ def get_employees():
         sheets = pd.read_excel(EXCEL_FILE, sheet_name=None, engine='openpyxl', dtype={'Telephone': str})
         employees = []
         for sheet, df in sheets.items():
+            nom_col = find_nom_column(df)
             for idx, row in df.iterrows():
-                nom = str(row.get('NOM & Prénom', '') or '').strip()
+                nom = str(row.get(nom_col, '') or '').strip()
                 num = str(row.get('Telephone', '') or '').strip()
                 stat = str(row.get('statut', '') or '').strip()
                 if nom:
@@ -969,7 +1173,12 @@ eel._exposed_functions.update({
     'check_chromedriver_update': check_chromedriver_update,
     'update_chromedriver': update_chromedriver,
     'get_system_info': get_system_info,
-    'get_employees': get_employees
+    'get_employees': get_employees,
+    'list_images': list_images,
+    'list_documents': list_documents,
+    'list_audios': list_audios,
+    'rename_file_by_type': rename_file_by_type,
+    'map_file_entry': map_file_entry
 })
 
 

@@ -487,7 +487,12 @@ async function reloadEmployees() {
 function buildFilters() {
   const sheets = [...new Set(allEmployees.map(e => e.sheet))];
   const bar = document.getElementById('filter-bar');
-  bar.innerHTML = '<button class="filter-btn active" onclick="setFilter('',this)">Tous (' + allEmployees.length + ')</button>';
+  bar.innerHTML = '';
+  const btnAll = document.createElement('button');
+  btnAll.className = 'filter-btn active';
+  btnAll.textContent = 'Tous (' + allEmployees.length + ')';
+  btnAll.onclick = function() { setFilter('', this); };
+  bar.appendChild(btnAll);
   sheets.forEach(s => {
     const count = allEmployees.filter(e => e.sheet === s).length;
     const btn = document.createElement('button');
